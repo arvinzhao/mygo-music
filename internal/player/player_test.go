@@ -242,6 +242,28 @@ func (s picky) Stream(id, _ string) (*music.Stream, error) {
 	return &music.Stream{URL: "file://" + filepath.ToSlash(path), Type: "mp3"}, err
 }
 
+// A song that plays can be deleted while it does: Windows turns away the
+// delete of a file that wasn't opened to share it, which left deleting the
+// song playing from the song list doing nothing.
+func TestOpenFileSharesDelete(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "song.mp3")
+	data, err := os.ReadFile("testdata/seek.mp3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dl, err := openFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dl.Close()
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("deleting the song it has open: %v", err)
+	}
+}
+
 // pickyQueue is a, b and c, of which b can't play.
 func pickyQueue() (*Player, chan func(), []music.Track) {
 	ch := make(chan func(), 64)

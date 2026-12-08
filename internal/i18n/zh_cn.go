@@ -386,4 +386,9 @@ var zhCN = map[string]string{
 	"an hour ago":                                                   "1 小时前",
 	"just now":                                                      "刚刚",
 	"yesterday":                                                     "昨天",
+	"Delete Song":                                                   "删除歌曲",
+	"Delete Song…":                                                  "删除歌曲…",
+	"Delete the song “%s” from this computer? This can't be undone.": "确定从本机删除歌曲“%s”吗？删除后无法恢复。",
+	"Song deleted": "已删除歌曲",
+	"Couldn't delete the song. Try again later.": "无法删除歌曲，请稍后再试。",
 }

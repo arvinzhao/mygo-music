@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"math/rand/v2"
-	"os"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -907,7 +906,7 @@ func (p *Player) open(src music.Source, t music.Track, quality string, pre *ahea
 
 // openFile opens a song on disk as a download that has all of it in.
 func openFile(path string) (*download, error) {
-	f, err := os.Open(path)
+	f, err := openSharingDelete(path)
 	if err != nil {
 		return nil, err
 	}

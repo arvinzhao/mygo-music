@@ -1,11 +1,14 @@
 package app
 
 import (
+	"log"
+
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"mygo-music/internal/local"
 	"mygo-music/internal/music"
 )
 
@@ -74,5 +77,79 @@ func (a *app) songItems(tr *music.Track, pid string) func(m *ui.Menu) {
 			})
 		}
 		a.playlistItems(m, tr, pid)
+		// A file of this computer is the app's to delete; one at a source
+		// isn't.
+		if lib.id == local.ID && a.local != nil {
+			m.Separator()
+			m.Item(T("Delete Song…")).OnClick(func() {
+				a.confirmDeleteSong(tr)
+			})
+		}
 	}
+}
+
+// songDeleteDialog is whether to delete a song's file, and which.
+type songDeleteDialog struct {
+	open *ui.Signal[bool]
+	rev  *ui.Signal[int]
+	id   string
+	name string
+}
+
+// confirmDeleteSong asks whether to delete the file of tr from this computer.
+func (a *app) confirmDeleteSong(tr *music.Track) {
+	d := &a.deletingSong
+	d.id, d.name = tr.ID, tr.Name
+	d.open.Set(true)
+	bump(d.rev)
+}
+
+// deleteSongChosen deletes the song the dialog asked about, with its file,
+// which the scan that follows lists no more.
+func (a *app) deleteSongChosen() {
+	d := &a.deletingSong
+	id := d.id
+	d.open.Set(false)
+	go func() {
+		err := a.local.Delete(id)
+		a.post(func() {
+			if err != nil {
+				log.Printf("local: deleting %s: %v", id, err)
+				a.toast.Set(T("Couldn't delete the song. Try again later."))
+				return
+			}
+			a.toast.Set(T("Song deleted"))
+		})
+	}()
+}
+
+// deleteSongDialog asks whether to delete a song's file, which can't be
+// undone.
+func (a *app) deleteSongDialog() {
+	p := a.pal
+	d := &a.deletingSong
+	ui.DialogBase(d.open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.35)))
+		panel.Key("song-delete").Style(
+			s.Width(360), s.Padding(24), s.Radius(18), s.Gap(8),
+			s.Background(p.bg), s.BorderWidth(1), s.BorderColor(p.hairline),
+			s.Shadow(s.BoxShadow{X: 0, Y: 24, Blur: 60, Spread: -12, Color: s.RGBA(0, 0, 0, 0.4)}),
+			dialogAnim,
+			s.Enter(s.Opacity(0), s.Scale(0.94)),
+			s.Exit(s.Opacity(0), s.Scale(0.96)),
+		)
+		ui.Text(T("Delete Song")).Style(s.FontSize(17), s.FontWeight(700))
+		ui.Text(func() string {
+			d.rev.Get()
+			return Tf("Delete the song “%s” from this computer? This can't be undone.", d.name)
+		}).Style(s.FontSize(13), s.TextColor(p.muted), s.LineHeight(1.45))
+		ui.Row().Style(s.Gap(10), s.Justify(s.End), s.Margin(8, 0, 0, 0)).Children(func() {
+			pillButton(nil, T("Cancel"), p.subtle, p.text).Key("cancel").OnClick(func() {
+				d.open.Set(false)
+			})
+			pillButton(nil, T("Delete"), p.accent, p.onAccent).Key("delete").OnClick(func() {
+				a.deleteSongChosen()
+			})
+		})
+	})
 }

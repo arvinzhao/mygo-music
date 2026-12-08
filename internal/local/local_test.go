@@ -663,6 +663,41 @@ func TestFileGoesAndComesBack(t *testing.T) {
 	}
 }
 
+// Deleting a song removes its file from the disk, and the scan that follows
+// lists neither it nor, if it was the last, its album.
+func TestDelete(t *testing.T) {
+	dir := t.TempDir()
+	keep := write(t, filepath.Join(dir, "a.mp3"), mp3With(t, [2]string{"TIT2", "Keep"}))
+	gone := write(t, filepath.Join(dir, "b.mp3"), mp3With(t, [2]string{"TIT2", "Gone"}, [2]string{"TALB", "An Album"}))
+	s := scanned(t, dir)
+
+	if err := s.Delete(songNamed(t, s, "Gone").ID); err != nil {
+		t.Fatal(err)
+	}
+	// Gone from what's listed at once: a file that plays stays in its folder
+	// until it's done, thought gone, and a scan would find it again.
+	if got := names(songs(t, s)); !slices.Equal(got, []string{"Keep"}) {
+		t.Errorf("listed %q before the scan", got)
+	}
+	wait(t, s)
+	if _, err := os.Stat(gone); !os.IsNotExist(err) {
+		t.Errorf("the file is still there: %v", err)
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Errorf("it took another song's file: %v", err)
+	}
+	if got := names(songs(t, s)); !slices.Equal(got, []string{"Keep"}) {
+		t.Errorf("listed %q", got)
+	}
+	if b, err := s.Browse("albums"); err != nil || len(b.Sections[0].Albums) != 0 {
+		t.Errorf("the album is still listed: %v, %v", b, err)
+	}
+
+	if err := s.Delete("nope"); !errors.Is(err, music.ErrUnavailable) {
+		t.Errorf("deleting a song that's gone: %v", err)
+	}
+}
+
 // A move goes by what the playlist lists, the tracks away keeping their places
 // among the others: the app knows only those.
 func TestMoveAroundATrackAway(t *testing.T) {

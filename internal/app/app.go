@@ -216,6 +216,7 @@ type app struct {
 	signInOver      *atomic.Pointer[mygo.Window]
 	naming          nameDialog                   // the name of a playlist asked for
 	deleting        deleteDialog                 // whether to delete a playlist, asked
+	deletingSong    songDeleteDialog             // whether to delete a song's file, asked
 	toast           *ui.Signal[string]           // a message to show once
 	dailySpin       spinState                    // the record on the feature card
 	dailyBars       barState                     // the bars on its play button
@@ -355,6 +356,8 @@ func newApp() *app {
 	a.naming.rev = ui.NewSignal(0)
 	a.deleting.open = ui.NewSignal(false)
 	a.deleting.rev = ui.NewSignal(0)
+	a.deletingSong.open = ui.NewSignal(false)
+	a.deletingSong.rev = ui.NewSignal(0)
 	a.comments.init()
 	a.suggestions.rev = ui.NewSignal(0)
 	a.barScrub.init()

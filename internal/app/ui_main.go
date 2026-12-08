@@ -124,6 +124,7 @@ func (a *app) view() {
 	a.installDialog(a.pal)
 	a.playlistNameDialog()
 	a.deletePlaylistDialog()
+	a.deleteSongDialog()
 	// Flush any likes queued during initial mount immediately.
 	a.likesQueued = false
 	a.askLikes()

@@ -40,7 +40,7 @@ func (p *Player) FindSong(src music.Source, t music.Track, quality string) (*Son
 	}
 	s := &Song{Type: songType(st.Type), st: st}
 	if path, ok := music.PathOf(st.URL); ok {
-		if s.file, err = os.Open(path); err != nil {
+		if s.file, err = openSharingDelete(path); err != nil {
 			return nil, err
 		}
 	}

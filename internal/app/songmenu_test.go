@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"mygo-music/internal/local"
 	"mygo-music/internal/music"
 )
 
@@ -161,6 +162,82 @@ func TestSongMenuDownloads(t *testing.T) {
 	until(t, ch, func() bool { return strings.HasPrefix(a.toast.Get(), "Downloaded") })
 	if b, _ := os.ReadFile(filepath.Join(dir, "picked.mp3")); string(b) != "the song" {
 		t.Errorf("saved %q", b)
+	}
+}
+
+// A song of the local files offers to be deleted from its row's menu, which
+// asks first, and deleting it takes its file off the disk.
+func TestSongMenuDeletesLocalFiles(t *testing.T) {
+	a := localApp(t)
+	ch := posts(a)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "song.mp3")
+	data, err := os.ReadFile(filepath.Join("..", "player", "testdata", "seek.mp3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.local.AddFolders(dir)
+	for a.local.Scanning() {
+		time.Sleep(time.Millisecond)
+	}
+	listed, err := a.local.Browse("songs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := listed.Sections[0].Tracks[0].Name
+
+	r := route{page: pageBrowse, src: local.ID, id: "songs"}
+	a.route.Set(r)
+	a.load(r)
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	until(t, ch, func() bool {
+		d := a.library.browses["songs"]
+		return d != nil && d.page != nil
+	})
+	tt.Frame()
+
+	if err := tt.RightClick(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Delete Song…"); err != nil {
+		t.Fatalf("%v; the menu shows %q", err, tt.Menu())
+	}
+	tt.Frame()
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("deleted before the dialog was answered: %v", err)
+	}
+	if err := tt.Click("Delete"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, ch, func() bool { return a.toast.Get() == "Song deleted" })
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the file is still there: %v", err)
+	}
+	// The scan that takes it out of what's listed writes its index: the
+	// test's own directory has to outlast it.
+	for a.local.Scanning() {
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A song of a plugin has no file of this computer's to delete, so its menu
+// leaves that out.
+func TestSongMenuDeletesOnlyLocalFiles(t *testing.T) {
+	a := newTestApp()
+	a.playlists["42"] = &music.Playlist{ID: "42", Name: "飙升榜", Tracks: []music.Track{song("1", "宝船", "DOUDOU")}}
+	a.route.Set(route{page: pagePlaylist, src: "fake", id: "42"})
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+
+	if err := tt.RightClick("宝船"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("Delete Song…"); err == nil {
+		t.Error("offered to delete a file a plugin's song doesn't have")
 	}
 }
 

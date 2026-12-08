@@ -163,6 +163,40 @@ func (s *Source) Scanning() bool {
 // TrackCount is how many tracks are listed now.
 func (s *Source) TrackCount() int { return len(s.cat.Load().items) }
 
+// Delete removes the file of track id from the disk, and lists neither it nor
+// what it alone made of an album or an artist any more. The listener's likes
+// and playlists keep its ID, which matches nothing until a file of that path
+// is back.
+func (s *Source) Delete(id string) error {
+	cat := s.cat.Load()
+	it, ok := cat.byID[id]
+	if !ok {
+		return music.ErrUnavailable
+	}
+	if err := os.Remove(it.Path); err != nil {
+		return err
+	}
+	s.drop(cat, it.Path)
+	s.Rescan()
+	return nil
+}
+
+// drop lists no more the file at path of cat. A file that plays stays in its
+// folder until it's done, thought gone, and the scan that follows would find
+// it again.
+func (s *Source) drop(cat *catalog, path string) {
+	entries := make([]entry, 0, len(cat.items))
+	for _, it := range cat.items {
+		if it.Path != path {
+			entries = append(entries, it.entry)
+		}
+	}
+	s.mu.Lock()
+	s.cat.Store(buildCatalog(entries))
+	s.mu.Unlock()
+	s.notify()
+}
+
 func (s *Source) Info() music.Info {
 	return music.Info{
 		ID:       ID,
