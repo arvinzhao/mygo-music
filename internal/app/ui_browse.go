@@ -240,6 +240,10 @@ func (a *app) browseRows(page *music.Browse, pageID string, header func()) {
 		style.Grow(1),
 		style.Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12),
 	)
+	// A row measures as wide as the view: rows of cards are as high as their
+	// columns are wide, which a row measured at its content's width would get
+	// wrong, the next row then showing over it.
+	l.RowStyle(style.Width(style.Fill))
 	l.Key(a.route.Peek()).TrackScroll(a.pageScroll).ScrollbarInsets(style.Pad(top, 0, bottom, 0))
 }
 

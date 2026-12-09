@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,43 @@ func browseApp() (*app, chan func(), chan string) {
 		return &music.Browse{Title: "Page " + page, Sections: []music.Section{{Tracks: []music.Track{song(page+"-1", "Song of "+page)}}}}, nil
 	}
 	return a, ch, asked
+}
+
+// A browse page's rows of cards are as high as the cards in them: a row was
+// measured at its content's width rather than the view's, so its cards grew
+// past it and the next row showed over their names.
+func TestBrowseCardRowsKeepTheirHeight(t *testing.T) {
+	a := newTestApp()
+	ch := posts(a)
+	without(a, "isLiked")
+	var albums []music.Album
+	for i := range 10 {
+		albums = append(albums, music.Album{ID: fmt.Sprint(i), Name: fmt.Sprintf("Album %d", i)})
+	}
+	fake(a).browse = func(string) (*music.Browse, error) {
+		return &music.Browse{Sections: []music.Section{{Title: "Albums", Albums: albums}}}, nil
+	}
+	a.open(route{page: pageBrowse, src: "fake", id: "albums"})
+	tt := ui.NewTester(a.view, 1200, 800)
+	tt.Frame()
+	runPost(t, ch)
+	settled(tt)
+	var cards []ui.Rect
+	for i := range albums {
+		r, ok := tt.Find(fmt.Sprintf("Album %d", i))
+		if !ok {
+			t.Fatalf("no card for album %d", i)
+		}
+		cards = append(cards, r)
+	}
+	for i, r := range cards {
+		for j := i + 1; j < len(cards); j++ {
+			o := cards[j]
+			if r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H {
+				t.Fatalf("the cards of albums %d and %d overlap: %+v and %+v", i, j, r, o)
+			}
+		}
+	}
 }
 
 // A section's See All opens the page with the rest of it, once, which back
